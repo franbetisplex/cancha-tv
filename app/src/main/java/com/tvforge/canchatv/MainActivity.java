@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
-        settings.setTextZoom(130);
+        settings.setTextZoom(125);
 
         webView.addJavascriptInterface(new TvBridge(), "tvPlayer");
 
