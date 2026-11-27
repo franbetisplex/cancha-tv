@@ -3,6 +3,8 @@
     'a[href], button, input, select, textarea, [onclick], [tabindex]:not([tabindex="-1"]), [role="button"]';
   var RING = "tv-focus-ring";
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, HEAD: 1, META: 1, LINK: 1 };
+  var PLAYER_HINT =
+    /(embed|player|stream|m3u8|live|watch|reproductor|canal|channel|partido|ens*vivo|iframe_api|video)/i;
   var current = null;
   var cache = null;
 
@@ -170,11 +172,34 @@
     } catch (error) {}
   }
 
+  function playerHint(node) {
+    var tag = node.tagName;
+    var text = "";
+    try {
+      text =
+        node.getAttribute("src") ||
+        node.getAttribute("data-src") ||
+        node.getAttribute("data-lazy-src") ||
+        "";
+      if (!text && tag === "VIDEO") {
+        var source = node.querySelector("source");
+        text = (source && source.getAttribute("src")) || "";
+      }
+      if (!text && typeof node.className === "string") {
+        text = node.className;
+      }
+    } catch (error) {
+      text = "";
+    }
+    if (PLAYER_HINT.test(text)) return true;
+    return tag === "IFRAME" && node.hasAttribute("allowfullscreen");
+  }
+
   function findMedia() {
     var viewport = window.innerWidth * window.innerHeight;
     var videos = document.querySelectorAll("video");
     var best = null;
-    var bestArea = viewport * 0.12;
+    var bestArea = viewport * 0.04;
     var i;
     var rect;
     var area;
@@ -182,7 +207,8 @@
     for (i = 0; i < videos.length; i += 1) {
       rect = videos[i].getBoundingClientRect();
       area = rect.width * rect.height;
-      if (videos[i].paused && area < viewport * 0.6) continue;
+      if (area < 40) continue;
+      if (videos[i].paused && !playerHint(videos[i])) continue;
       if (area > bestArea) {
         best = videos[i];
         bestArea = area;
@@ -191,16 +217,27 @@
     if (best) return best;
 
     var frames = document.querySelectorAll("iframe");
+    var hinted = null;
+    var hintedArea = 0;
+    best = null;
     bestArea = viewport * 0.3;
     for (i = 0; i < frames.length; i += 1) {
       rect = frames[i].getBoundingClientRect();
       area = rect.width * rect.height;
+      if (area < 40) continue;
+      if (playerHint(frames[i])) {
+        if (area > viewport * 0.02 && area > hintedArea) {
+          hinted = frames[i];
+          hintedArea = area;
+        }
+        continue;
+      }
       if (area > bestArea) {
         best = frames[i];
         bestArea = area;
       }
     }
-    return best;
+    return hinted || best;
   }
 
   function enterPlayerMode(media) {
@@ -237,6 +274,10 @@
         sibling.classList.add("tv-player-hidden");
       }
     });
+
+    try {
+      if (typeof media.focus === "function") media.focus();
+    } catch (error) {}
 
     notifyPlayer(true);
   }
@@ -277,8 +318,19 @@
   };
 
   window.__tvOpenPlayer = function () {
-    openPlayer(10);
+    openPlayer(24);
   };
+
+  // Los canales que abren el reproductor en una ventana nueva lo hacen en la misma vista,
+  // asi el jugador ocupa la pantalla en lugar de no ocurrir nada.
+  try {
+    window.open = function (target) {
+      if (typeof target === "string" && target) {
+        window.location.href = target;
+      }
+      return null;
+    };
+  } catch (error) {}
 
   function activate() {
     var target = current || document.activeElement;
@@ -289,7 +341,7 @@
     target.click();
     cache = null;
     markClick();
-    openPlayer(8);
+    openPlayer(24);
   }
 
   window.__tvNav = function (command) {
@@ -301,7 +353,7 @@
   };
 
   var style = document.createElement("style");
-  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nbody, #root { background-color: #080d17 !important; } .cookie-banner, .app-download-prompt, footer, .sidebar-toggle, .cursor-follower { display: none !important; } .container { max-width: 95% !important; margin: 0 auto !important; } button, a { outline: none !important; } :focus { border: 3px solid #FFD700 !important; outline: none !important; box-shadow: 0 0 10px #FFD700 !important; }";
+  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nbody{overflow-x:hidden}#cookie-banner,.cookie-notice,footer,[class*='download-app'],[class*='mobile-only']{display:none!important}header{height:auto!important;padding:10px}button,a{outline-offset:4px!important}a:focus{outline:3px solid #FF4500!important}::-webkit-scrollbar{display:none}";
   document.head.appendChild(style);
 
   function focusFirst() {
@@ -310,7 +362,7 @@
 
   function applyTvAdaptation() {
     try {
-(function(){ document.documentElement.style.fontSize = '125%'; var elements = document.querySelectorAll('header, nav, .footer-info'); for (var i = 0; i < elements.length; i++) { if (elements[i].textContent.includes('Download') || elements[i].textContent.includes('Cookie')) { elements[i].style.display = 'none'; } } var gridContainers = document.querySelectorAll('.grid, .list-container'); for (var j = 0; j < gridContainers.length; j++) { gridContainers[j].style.display = 'grid'; gridContainers[j].style.gridTemplateColumns = 'repeat(3, 1fr)'; gridContainers[j].style.gap = '20px'; } var buttons = document.getElementsByTagName('button'); for (var k = 0; k < buttons.length; k++) { buttons[k].style.padding = '20px 40px'; buttons[k].style.fontSize = '1.2em'; } })();
+(function(){var style=document.createElement('style');style.innerHTML='[role=listitem],.card,.item{transform:scale(1.05)!important;margin:10px!important}';document.head.appendChild(style);var nav=document.querySelector('nav');if(nav)nav.style.display='none';var header=document.querySelector('header');if(header)header.style.marginBottom='20px';document.body.style.padding='20px';var links=document.querySelectorAll('a');links.forEach(function(l){l.style.padding='15px';l.style.display='block'});})()
     } catch (error) {}
   }
 
