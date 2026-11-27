@@ -63,7 +63,13 @@
 
   function candidates() {
     var now = Date.now();
-    if (!cache || now - cache.time > 350) {
+    var stale =
+      cache &&
+      now - cache.time <= 350 &&
+      cache.list.some(function (element) {
+        return !document.contains(element);
+      });
+    if (!cache || now - cache.time > 350 || stale) {
       cache = { time: now, list: collect() };
     }
     return cache.list;
@@ -85,7 +91,7 @@
       element.focus({ preventScroll: true });
     }
     if (typeof element.scrollIntoView === "function") {
-      element.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+      element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
     }
   }
 
@@ -110,12 +116,16 @@
     }
 
     var origin = centerOf(current);
+    var originRect = current.getBoundingClientRect();
+    var vertical = direction === "up" || direction === "down";
     var best = null;
     var bestScore = Infinity;
 
     list.forEach(function (element) {
       if (element === current) return;
-      var point = centerOf(element);
+      var rect = element.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return;
+      var point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       var dx = point.x - origin.x;
       var dy = point.y - origin.y;
       var primary = 0;
@@ -140,6 +150,14 @@
       }
 
       var score = primary + secondary * 2.4;
+
+      // Misma columna al subir o bajar (misma fila al ir de lado): el foco no salta
+      // a otra tarjeta aunque este un poco mas cerca.
+      var overlap = vertical
+        ? Math.min(rect.right, originRect.right) - Math.max(rect.left, originRect.left)
+        : Math.min(rect.bottom, originRect.bottom) - Math.max(rect.top, originRect.top);
+      if (overlap > 4) score -= 220;
+
       if (score < bestScore) {
         bestScore = score;
         best = element;
@@ -155,6 +173,22 @@
 
   var playerStyle = null;
   var playerActive = false;
+  var statusTimer = null;
+  var STATUS_SELECTOR =
+    '[class*="loading"],[class*="loader"],[class*="spinner"],[class*="buffer"],' +
+    '[class*="skeleton"],[class*="preload"],[class*="cargando"],[role="progressbar"]';
+
+  // Mientras carga el canal, el aviso de la web debe seguir viendose sobre el reproductor.
+  function revealStatusOverlays() {
+    var found = document.querySelectorAll(STATUS_SELECTOR);
+    for (var i = 0; i < found.length; i += 1) {
+      var node = found[i];
+      if (node.classList.contains("tv-player-fill")) continue;
+      if (!node.offsetWidth || !node.offsetHeight) continue;
+      node.classList.remove("tv-player-hidden");
+      node.classList.add("tv-player-status");
+    }
+  }
 
   function notifyPlayer(active) {
     try {
@@ -240,6 +274,45 @@
     return hinted || best;
   }
 
+  // Al salir del reproductor no puede quedar sonido de fondo.
+  function stopAudio() {
+    var media = document.querySelectorAll("video,audio");
+    var i;
+    for (i = 0; i < media.length; i += 1) {
+      try {
+        media[i].pause();
+        media[i].muted = true;
+        if (media[i].hasAttribute("src")) {
+          media[i].removeAttribute("src");
+          media[i].load();
+        }
+      } catch (error) {}
+    }
+
+    var frames = document.querySelectorAll("iframe");
+    for (i = 0; i < frames.length; i += 1) {
+      if (!playerHint(frames[i])) continue;
+      try {
+        if (!frames[i].getAttribute("data-tv-src")) {
+          frames[i].setAttribute("data-tv-src", frames[i].getAttribute("src") || "");
+        }
+        frames[i].setAttribute("src", "about:blank");
+      } catch (error) {}
+    }
+  }
+
+  function restorePlayers() {
+    var frames = document.querySelectorAll("iframe[data-tv-src]");
+    for (var i = 0; i < frames.length; i += 1) {
+      var original = frames[i].getAttribute("data-tv-src");
+      if (original && frames[i].getAttribute("src") === "about:blank") {
+        frames[i].setAttribute("src", original);
+      }
+    }
+  }
+
+  window.__tvStopAudio = stopAudio;
+
   function enterPlayerMode(media) {
     if (playerActive || !media || !document.head) return;
     playerActive = true;
@@ -259,7 +332,8 @@
       "width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;" +
       "margin:0 !important;padding:0 !important;border:0 !important;border-radius:0 !important;" +
       "transform:none !important;background:#000 !important;z-index:2147483000 !important;" +
-      "object-fit:contain !important;}";
+      "object-fit:contain !important;}" +
+      ".tv-player-status{z-index:2147483500 !important;visibility:visible !important;}";
     document.head.appendChild(playerStyle);
 
     path.forEach(function (element) {
@@ -279,17 +353,28 @@
       if (typeof media.focus === "function") media.focus();
     } catch (error) {}
 
+    revealStatusOverlays();
+    statusTimer = setInterval(revealStatusOverlays, 800);
     notifyPlayer(true);
   }
 
   function exitPlayerMode() {
     if (!playerActive) return;
     playerActive = false;
+    stopAudio();
 
     var marked = document.querySelectorAll(".tv-player-fill, .tv-player-hidden");
     for (var i = 0; i < marked.length; i += 1) {
       marked[i].classList.remove("tv-player-fill");
       marked[i].classList.remove("tv-player-hidden");
+    }
+    if (statusTimer) {
+      clearInterval(statusTimer);
+      statusTimer = null;
+    }
+    var statuses = document.querySelectorAll(".tv-player-status");
+    for (var s = 0; s < statuses.length; s += 1) {
+      statuses[s].classList.remove("tv-player-status");
     }
     if (playerStyle && playerStyle.parentNode) {
       playerStyle.parentNode.removeChild(playerStyle);
@@ -301,6 +386,7 @@
 
   function openPlayer(attempts) {
     if (playerActive) return;
+    restorePlayers();
     var media = findMedia();
     if (media) {
       enterPlayerMode(media);
@@ -353,7 +439,7 @@
   };
 
   var style = document.createElement("style");
-  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nbody{overflow-x:hidden}#cookie-banner,.cookie-notice,footer,[class*='download-app'],[class*='mobile-only']{display:none!important}header{height:auto!important;padding:10px}button,a{outline-offset:4px!important}a:focus{outline:3px solid #FF4500!important}::-webkit-scrollbar{display:none}";
+  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}\nbody, html { overflow-x: hidden; background-color: #080d17 !important; } * { outline: none !important; cursor: none !important; } #cookie-banner, .app-download-prompt, footer, .sidebar-nav { display: none !important; } .card { border-radius: 12px; transition: transform 0.2s; } .card:focus { transform: scale(1.05); border: 3px solid #00A8FF; } header { padding: 20px 0; }";
   document.head.appendChild(style);
 
   function focusFirst() {
@@ -362,7 +448,7 @@
 
   function applyTvAdaptation() {
     try {
-(function(){var style=document.createElement('style');style.innerHTML='[role=listitem],.card,.item{transform:scale(1.05)!important;margin:10px!important}';document.head.appendChild(style);var nav=document.querySelector('nav');if(nav)nav.style.display='none';var header=document.querySelector('header');if(header)header.style.marginBottom='20px';document.body.style.padding='20px';var links=document.querySelectorAll('a');links.forEach(function(l){l.style.padding='15px';l.style.display='block'});})()
+(function(){ document.addEventListener('DOMContentLoaded', function() { var main = document.querySelector('main'); if(main) { main.style.padding = '40px'; } var links = document.querySelectorAll('a, button'); links.forEach(function(el) { el.setAttribute('tabindex', '0'); el.style.padding = '15px 30px'; }); var containers = document.querySelectorAll('.grid, .list'); containers.forEach(function(c) { c.style.display = 'grid'; c.style.gridTemplateColumns = 'repeat(auto-fill, minmax(300px, 1fr))'; c.style.gap = '20px'; }); }); })();
     } catch (error) {}
   }
 
