@@ -69,4 +69,4 @@ Tambien puedes copiar el APK a la TV y abrirlo con una app tipo Downloader.
 
 ## Version
 
-versionName 1.0 · versionCode 3
+versionName 1.0 · versionCode 4
