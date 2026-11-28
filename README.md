@@ -1,12 +1,12 @@
 # Cancha TV
 
-App de Android TV que muestra https://canchatv.base44.app/ a pantalla completa.
+App de Android TV que muestra https://canchatv.base44.app/?tv=1 a pantalla completa.
 
 ## Contenido
 
 - Proyecto Android nativo en Java, sin dependencias externas.
 - Icono y banner de TV generados con tu configuracion.
-- Icono y banner de TV ya colocados en res/mipmap (192x192 y 320x180).
+- Icono y banner de TV ya colocados en res (192x192 en mipmap, banner 320x180 en drawable-xhdpi).
 - Navegacion con mando: el D-pad mueve el foco y el boton OK pulsa el elemento.
 - APK universal: una sola compilacion para todas las arquitecturas (ARM 32/64 bits y x86),
   asi el mismo archivo se instala en cualquier television o TV box.
@@ -69,4 +69,4 @@ Tambien puedes copiar el APK a la TV y abrirlo con una app tipo Downloader.
 
 ## Version
 
-versionName 1.0 · versionCode 4
+versionName 1.0 · versionCode 1

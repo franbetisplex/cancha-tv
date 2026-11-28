@@ -41,6 +41,8 @@
       if (found.indexOf(node) !== -1) continue;
       if (!hasBox(node)) continue;
       if (!isClickable(node)) continue;
+      // Una tarjeta que envuelve sus propios botones no entra en el recorrido:
+      // el mando salta de boton en boton y no se salta la tarjeta siguiente.
       if (node.querySelector(NATIVE)) continue;
 
       var ancestor = node.parentElement;
@@ -55,6 +57,8 @@
       if (!nested) found.push(node);
     }
 
+    // Fuera los contenedores que envuelven otros elementos navegables: si una
+    // tarjeta contiene su boton, el mando enfoca el boton y no la tarjeta.
     found = found.filter(function (element) {
       return !found.some(function (other) {
         return other !== element && element.contains(other);
@@ -90,6 +94,7 @@
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   }
 
+  // Desplazamiento suave: el foco nunca queda pegado al borde de la pantalla.
   function keepInView(element) {
     var rect = element.getBoundingClientRect();
     var height = window.innerHeight;
@@ -186,6 +191,7 @@
         ? Math.min(rect.right, originRect.right) - Math.max(rect.left, originRect.left)
         : Math.min(rect.bottom, originRect.bottom) - Math.max(rect.top, originRect.top);
       if (overlap > 4) score -= 220;
+      // En un empate, el elemento de la izquierda: es el primero de la lista.
       score += (point.x / window.innerWidth) * 6;
 
       if (score < bestScore) {
@@ -470,7 +476,8 @@
 
   var style = document.createElement("style");
   style.id = "tv-forge-style";
-  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}\nbody{background-color:#080d17!important;overscroll-behavior:none;padding:30px!important;color:#fff!important}header,footer,nav[aria-label='Pages'],[data-seo-source='builder'],.video-overlay{display:none!important}::-webkit-scrollbar{width:0}*:focus{outline:4px solid #C8FF3D!important;outline-offset:4px;transform:scale(1.02);transition:0.2s}.p-button{padding:25px 50px!important;font-size:1.4rem!important;border-radius:12px!important}.video-container{aspect-ratio:16/9!important;width:100%!important}";
+  style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n.tv-hidden-top{display:none !important;}\n.tv-signal-list{display:flex !important;flex-direction:column !important;width:100% !important;gap:12px !important;}\n.tv-signal-list>*{width:100% !important;flex:0 0 auto !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:56px !important;}\n[class*=card],li,article{scroll-margin:32px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}";
+
   function applyStyle() {
     if (!document.head) {
       setTimeout(applyStyle, 50);
@@ -481,10 +488,6 @@
   }
 
   applyStyle();
-
-  var tvExtra = document.createElement("style");
-  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}.tv-hidden-top{display:none !important;}.tv-signal-list{display:flex !important;flex-direction:column !important;width:100% !important;gap:12px !important;}.tv-signal-list>*{width:100% !important;flex:0 0 auto !important;}";
-  document.head.appendChild(tvExtra);
 
   function focusFirst() {
     if (!current) move("down");
@@ -528,6 +531,8 @@
       hideTopBox(node, text.indexOf("elige un canal") === -1 ? 1 : 2);
     }
   }
+
+  // Las senales de un partido, una debajo de otra: el mando baja en orden.
   function stackSignals() {
     var groups = document.querySelectorAll("div,section,li");
     for (var i = 0; i < groups.length; i += 1) {
@@ -543,6 +548,7 @@
       }
       if (focusables < 2 || focusables !== group.children.length) continue;
 
+      // Solo dentro de un partido (la tarjeta muestra "X vs Y").
       var card = group.parentElement;
       var insideMatch = false;
       for (var up = 0; up < 4 && card; up += 1) {
@@ -561,7 +567,7 @@
 
   function applyTvAdaptation() {
     try {
-(function(){document.body.classList.add('tv-mode');document.addEventListener('keydown',function(e){if(e.keyCode===13){const active=document.activeElement;if(active){active.click();e.preventDefault();}}});const style=document.createElement('style');style.textContent='.grid-container{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px;padding:20px}.channel-item{display:block!important;width:100%!important}.video-container{position:relative!important;width:100%!important;height:auto!important}';document.head.appendChild(style);})();
+
     } catch (error) {}
   }
 

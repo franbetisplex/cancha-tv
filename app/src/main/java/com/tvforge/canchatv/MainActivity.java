@@ -18,7 +18,7 @@ import java.io.InputStream;
 
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://canchatv.base44.app/";
+    private static final String START_URL = "https://canchatv.base44.app/?tv=1";
     private WebView webView;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
-        settings.setTextZoom(125);
+        settings.setTextZoom(130);
 
         webView.addJavascriptInterface(new TvBridge(), "tvPlayer");
 
