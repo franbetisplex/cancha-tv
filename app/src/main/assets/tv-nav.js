@@ -52,6 +52,12 @@
       if (!nested) found.push(node);
     }
 
+    found = found.filter(function (element) {
+      return !found.some(function (other) {
+        return other !== element && element.contains(other);
+      });
+    });
+
     found.sort(function (a, b) {
       var ra = a.getBoundingClientRect();
       var rb = b.getBoundingClientRect();
@@ -494,11 +500,23 @@
     } catch (error) {}
   }
 
-  window.addEventListener("load", function () {
+  var started = false;
+
+  function startTv() {
+    if (started) return;
+    started = true;
     setTimeout(focusFirst, 300);
     setTimeout(focusFirst, 1200);
     setTimeout(applyTvAdaptation, 700);
     setTimeout(cleanTop, 900);
     setInterval(cleanTop, 1500);
-  });
+  }
+
+  // El script se inyecta cuando la pagina ya ha cargado: hay que arrancar ya.
+  if (document.readyState === "complete") {
+    startTv();
+  } else {
+    window.addEventListener("load", startTv);
+    setTimeout(startTv, 2500);
+  }
 })();

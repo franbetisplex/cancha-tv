@@ -47,7 +47,9 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon
 
       - name: Preparar APK
-        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/cancha-tv.apk
+        run: |
+          VERSION=$(grep -oP 'versionCode \K\d+' app/build.gradle)
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/cancha-tv-v$VERSION.apk"
 
       - name: Publicar APK
         uses: softprops/action-gh-release@v2
@@ -55,4 +57,4 @@ jobs:
           tag_name: apk
           name: APK firmado
           body: APK firmado y listo para instalar en Android TV.
-          files: app/build/outputs/apk/release/cancha-tv.apk
+          files: app/build/outputs/apk/release/cancha-tv-v*.apk
