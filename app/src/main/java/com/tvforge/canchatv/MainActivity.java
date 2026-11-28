@@ -79,6 +79,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String committedUrl) {
+                super.onPageCommitVisible(view, committedUrl);
+                injectTvNavigation();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String loadedUrl) {
                 super.onPageFinished(view, loadedUrl);
                 playerMode = false;

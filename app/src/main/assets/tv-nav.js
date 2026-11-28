@@ -1,4 +1,7 @@
 (function () {
+  if (window.__tvNavReady) return;
+  window.__tvNavReady = true;
+
   var NATIVE =
     'a[href], button, input, select, textarea, [onclick], [tabindex]:not([tabindex="-1"]), [role="button"]';
   var RING = "tv-focus-ring";
@@ -87,6 +90,27 @@
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   }
 
+  function keepInView(element) {
+    var rect = element.getBoundingClientRect();
+    var height = window.innerHeight;
+    var width = window.innerWidth;
+    var top = height * 0.16;
+    var bottom = height * 0.78;
+    var moveY = 0;
+    if (rect.top < top) {
+      moveY = rect.top - top;
+    } else if (rect.bottom > bottom) {
+      moveY = rect.bottom - bottom;
+    }
+    if (moveY !== 0) {
+      window.scrollBy({ top: moveY, behavior: "smooth" });
+    }
+    if (rect.left < 24 || rect.right > width - 24) {
+      var moveX = rect.left < 24 ? rect.left - 24 : rect.right - (width - 24);
+      window.scrollBy({ left: moveX, behavior: "smooth" });
+    }
+  }
+
   function focusElement(element) {
     if (!element) return;
     if (current && current !== element) {
@@ -97,9 +121,7 @@
     if (typeof element.focus === "function") {
       element.focus({ preventScroll: true });
     }
-    if (typeof element.scrollIntoView === "function") {
-      element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-    }
+    keepInView(element);
   }
 
   function scrollPage(direction) {
@@ -164,6 +186,7 @@
         ? Math.min(rect.right, originRect.right) - Math.max(rect.left, originRect.left)
         : Math.min(rect.bottom, originRect.bottom) - Math.max(rect.top, originRect.top);
       if (overlap > 4) score -= 220;
+      score += (point.x / window.innerWidth) * 6;
 
       if (score < bestScore) {
         bestScore = score;
@@ -446,10 +469,21 @@
   };
 
   var style = document.createElement("style");
+  style.id = "tv-forge-style";
   style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}\nbody{background-color:#080d17!important;overscroll-behavior:none;padding:30px!important;color:#fff!important}header,footer,nav[aria-label='Pages'],[data-seo-source='builder'],.video-overlay{display:none!important}::-webkit-scrollbar{width:0}*:focus{outline:4px solid #C8FF3D!important;outline-offset:4px;transform:scale(1.02);transition:0.2s}.p-button{padding:25px 50px!important;font-size:1.4rem!important;border-radius:12px!important}.video-container{aspect-ratio:16/9!important;width:100%!important}";
-  document.head.appendChild(style);
+  function applyStyle() {
+    if (!document.head) {
+      setTimeout(applyStyle, 50);
+      return;
+    }
+    if (document.getElementById("tv-forge-style")) return;
+    document.head.appendChild(style);
+  }
+
+  applyStyle();
+
   var tvExtra = document.createElement("style");
-  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}.tv-hidden-top{display:none !important;}";
+  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}.tv-hidden-top{display:none !important;}.tv-signal-list{display:flex !important;flex-direction:column !important;width:100% !important;gap:12px !important;}.tv-signal-list>*{width:100% !important;flex:0 0 auto !important;}";
   document.head.appendChild(tvExtra);
 
   function focusFirst() {
@@ -494,6 +528,37 @@
       hideTopBox(node, text.indexOf("elige un canal") === -1 ? 1 : 2);
     }
   }
+  function stackSignals() {
+    var groups = document.querySelectorAll("div,section,li");
+    for (var i = 0; i < groups.length; i += 1) {
+      var group = groups[i];
+      if (group.children.length < 2 || group.children.length > 5) continue;
+      if (group.classList.contains("tv-signal-list")) continue;
+      if (group.closest && group.closest("nav,header,[role=tablist]")) continue;
+
+      var focusables = 0;
+      for (var c = 0; c < group.children.length; c += 1) {
+        var child = group.children[c];
+        if (child.matches && child.matches(NATIVE)) focusables += 1;
+      }
+      if (focusables < 2 || focusables !== group.children.length) continue;
+
+      var card = group.parentElement;
+      var insideMatch = false;
+      for (var up = 0; up < 4 && card; up += 1) {
+        var text = String(card.textContent || "");
+        if (text.indexOf(" vs ") !== -1 || text.indexOf(" VS ") !== -1) {
+          insideMatch = true;
+          break;
+        }
+        card = card.parentElement;
+      }
+      if (!insideMatch) continue;
+
+      group.classList.add("tv-signal-list");
+    }
+  }
+
   function applyTvAdaptation() {
     try {
 (function(){document.body.classList.add('tv-mode');document.addEventListener('keydown',function(e){if(e.keyCode===13){const active=document.activeElement;if(active){active.click();e.preventDefault();}}});const style=document.createElement('style');style.textContent='.grid-container{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px;padding:20px}.channel-item{display:block!important;width:100%!important}.video-container{position:relative!important;width:100%!important;height:auto!important}';document.head.appendChild(style);})();
@@ -501,6 +566,32 @@
   }
 
   var started = false;
+  var cleanTimer = null;
+
+  function scheduleClean() {
+    if (cleanTimer) return;
+    cleanTimer = setTimeout(function () {
+      cleanTimer = null;
+      cleanTop();
+      stackSignals();
+    }, 120);
+  }
+
+  function watchTop() {
+    if (!document.body) {
+      setTimeout(watchTop, 100);
+      return;
+    }
+    cleanTop();
+    stackSignals();
+    try {
+      new MutationObserver(scheduleClean).observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    } catch (error) {}
+    setInterval(scheduleClean, 1200);
+  }
 
   function startTv() {
     if (started) return;
@@ -508,11 +599,12 @@
     setTimeout(focusFirst, 300);
     setTimeout(focusFirst, 1200);
     setTimeout(applyTvAdaptation, 700);
-    setTimeout(cleanTop, 900);
-    setInterval(cleanTop, 1500);
+    setTimeout(scheduleClean, 800);
   }
 
-  // El script se inyecta cuando la pagina ya ha cargado: hay que arrancar ya.
+  // El contenido puede aparecer antes que el evento load: se limpia desde ya.
+  watchTop();
+
   if (document.readyState === "complete") {
     startTv();
   } else {
