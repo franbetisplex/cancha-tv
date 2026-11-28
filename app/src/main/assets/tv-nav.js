@@ -38,6 +38,7 @@
       if (found.indexOf(node) !== -1) continue;
       if (!hasBox(node)) continue;
       if (!isClickable(node)) continue;
+      if (node.querySelector(NATIVE)) continue;
 
       var ancestor = node.parentElement;
       var nested = false;
@@ -441,6 +442,9 @@
   var style = document.createElement("style");
   style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}\nbody{background-color:#080d17!important;overscroll-behavior:none;padding:30px!important;color:#fff!important}header,footer,nav[aria-label='Pages'],[data-seo-source='builder'],.video-overlay{display:none!important}::-webkit-scrollbar{width:0}*:focus{outline:4px solid #C8FF3D!important;outline-offset:4px;transform:scale(1.02);transition:0.2s}.p-button{padding:25px 50px!important;font-size:1.4rem!important;border-radius:12px!important}.video-container{aspect-ratio:16/9!important;width:100%!important}";
   document.head.appendChild(style);
+  var tvExtra = document.createElement("style");
+  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}";
+  document.head.appendChild(tvExtra);
 
   function focusFirst() {
     if (!current) move("down");
