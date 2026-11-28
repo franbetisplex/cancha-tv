@@ -443,13 +443,51 @@
   style.textContent = ".tv-focus-ring{outline:3px solid #ffffff !important;outline-offset:3px !important;border-radius:6px !important;}\n/* TV Forge: formato Android TV */\nhtml{overscroll-behavior:none !important;}\nbody{cursor:default !important;overflow-x:hidden !important;\n-webkit-user-select:none !important;user-select:none !important;\n-webkit-tap-highlight-color:transparent !important;}\n::-webkit-scrollbar{width:0 !important;height:0 !important;}\n::-webkit-scrollbar-thumb{background:transparent !important;}\nbutton,[role=button],input,select,textarea{min-height:44px !important;}\nimg,video{max-width:100% !important;}\nmain,section,[class*=container],[class*=wrapper],[class*=max-w]{max-width:none !important;}\nmain,[class*=container],[class*=wrapper]{width:100% !important;}\nbody{background-color:#080d17!important;overscroll-behavior:none;padding:30px!important;color:#fff!important}header,footer,nav[aria-label='Pages'],[data-seo-source='builder'],.video-overlay{display:none!important}::-webkit-scrollbar{width:0}*:focus{outline:4px solid #C8FF3D!important;outline-offset:4px;transform:scale(1.02);transition:0.2s}.p-button{padding:25px 50px!important;font-size:1.4rem!important;border-radius:12px!important}.video-container{aspect-ratio:16/9!important;width:100%!important}";
   document.head.appendChild(style);
   var tvExtra = document.createElement("style");
-  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}";
+  tvExtra.textContent = "button,[role=button]{min-height:56px !important;}[class*=card],li,article{scroll-margin:32px !important;}.tv-hidden-top{display:none !important;}";
   document.head.appendChild(tvExtra);
 
   function focusFirst() {
     if (!current) move("down");
   }
 
+  // En la lista de canales el buscador y la cabecera sobran: la lista ocupa la pantalla.
+  var CLEAN_TEXTS = ["elige un canal de la lista", "lista m3u", "canales deportivos"];
+
+  function hideTopBox(element, levels) {
+    var box = element;
+    for (var i = 0; i < levels; i += 1) {
+      var parent = box.parentElement;
+      if (!parent || parent === document.body) break;
+      if (parent.getBoundingClientRect().height > window.innerHeight * 0.5) break;
+      box = parent;
+    }
+    box.classList.add("tv-hidden-top");
+  }
+
+  function cleanTop() {
+    var inputs = document.querySelectorAll("input[placeholder]");
+    var i;
+    for (i = 0; i < inputs.length; i += 1) {
+      var placeholder = String(inputs[i].getAttribute("placeholder") || "").toLowerCase();
+      if (placeholder.indexOf("buscar canal") === -1) continue;
+      hideTopBox(inputs[i], 2);
+    }
+
+    var nodes = document.querySelectorAll("h1,h2,h3,h4,p,span,div,button");
+    for (i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      if (node.classList.contains("tv-hidden-top")) continue;
+      if (node.children.length > 2) continue;
+      var text = String(node.textContent || "").trim().toLowerCase();
+      if (!text || text.length > 60) continue;
+      var match = /^\\d+\\s+canales$/.test(text);
+      for (var k = 0; k < CLEAN_TEXTS.length && !match; k += 1) {
+        if (text.indexOf(CLEAN_TEXTS[k]) !== -1) match = true;
+      }
+      if (!match) continue;
+      hideTopBox(node, text.indexOf("elige un canal") === -1 ? 1 : 2);
+    }
+  }
   function applyTvAdaptation() {
     try {
 (function(){document.body.classList.add('tv-mode');document.addEventListener('keydown',function(e){if(e.keyCode===13){const active=document.activeElement;if(active){active.click();e.preventDefault();}}});const style=document.createElement('style');style.textContent='.grid-container{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px;padding:20px}.channel-item{display:block!important;width:100%!important}.video-container{position:relative!important;width:100%!important;height:auto!important}';document.head.appendChild(style);})();
@@ -460,5 +498,7 @@
     setTimeout(focusFirst, 300);
     setTimeout(focusFirst, 1200);
     setTimeout(applyTvAdaptation, 700);
+    setTimeout(cleanTop, 900);
+    setInterval(cleanTop, 1500);
   });
 })();
