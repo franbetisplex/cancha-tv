@@ -480,7 +480,7 @@
       if (node.children.length > 2) continue;
       var text = String(node.textContent || "").trim().toLowerCase();
       if (!text || text.length > 60) continue;
-      var match = /^\\d+\\s+canales$/.test(text);
+      var match = /^\d+\s+canales$/.test(text);
       for (var k = 0; k < CLEAN_TEXTS.length && !match; k += 1) {
         if (text.indexOf(CLEAN_TEXTS[k]) !== -1) match = true;
       }
